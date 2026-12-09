@@ -1,6 +1,6 @@
 # Bosch-WP-Dashboard-MK1 – Windows-exe offline bauen: Mac lädt, Win10 baut
 
-**Offline-Build-Kit v1.0.0**
+**Offline-Build-Kit v1.1.0**
 
 Drei Skripte, drei Schritte. Python 3.11 (64-Bit) muss auf dem Windows-10-PC
 bereits installiert sein. Das Kit lädt auf dem Mac PyInstaller herunter,
@@ -116,5 +116,8 @@ Neue Programmversion bauen: neuen Quellcode in den Projektordner kopieren
 
 ## Änderungen
 
+- **v1.1.0** – passend zu Bosch-WP-Dashboard-MK1 1.1.0: Der Schnelltest in Schritt 3
+  prüft zusätzlich die Konfiguration (`test_konfig.py`). Die Pakete sind unverändert,
+  Schritt 1 und 2 müssen nicht wiederholt werden.
 - **v1.0.0** – erste Version für Bosch-WP-Dashboard-MK1 1.0.0
   (PyInstaller 6.22.3, Python 3.11, Paket wie GitHub-Release).

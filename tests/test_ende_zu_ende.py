@@ -198,6 +198,38 @@ class EndeZuEnde(unittest.TestCase):
         self.assertIn("temperatur/aussen", js)
         self.assertNotIn("test_wp/temperatur/vorlauf", n, "Fühler offen darf nicht als Zahl gesendet werden")
 
+        # MQTT-Auswahl: Außentemperatur abwählen -> beim Broker gelöscht, danach nicht mehr gesendet
+        aussen_id = "/system/sensors/temperatures/outdoor_t1"
+        self.assertNotIn(self.broker.retained.get("test_wp/temperatur/aussen"), (None, ""))
+        st, j = self.post("/api/mqtt_auswahl", {"ids": [aussen_id], "senden": False})
+        self.assertTrue(j["ok"], j)
+        self.assertIn(aussen_id, self.get("/api/meta")["mqtt_aus"])
+        ende = time.time() + 5
+        while time.time() < ende and self.broker.retained.get("test_wp/temperatur/aussen") != "":
+            time.sleep(0.2)
+        self.assertEqual(self.broker.retained.get("test_wp/temperatur/aussen"), "", "retained nicht gelöscht")
+        zyklen = self.get("/api/data")["status"]["letzte_abfrage"]
+        self.warte(lambda d: d["status"]["letzte_abfrage"] > zyklen + 1, 20)
+        time.sleep(1)
+        self.assertEqual(self.broker.nachrichten.get("test_wp/temperatur/aussen"), "", "abgewählter Wert gesendet")
+        self.assertNotIn("temperatur/aussen", json.loads(self.broker.nachrichten["test_wp/json"]))
+        self.assertIn("test_wp/temperatur/ruecklauf", self.broker.nachrichten)
+        # wieder anwählen -> wird sofort wieder gesendet
+        st, j = self.post("/api/mqtt_auswahl", {"ids": [aussen_id], "senden": True})
+        self.assertTrue(j["ok"], j)
+        ende = time.time() + 10
+        while time.time() < ende and self.broker.nachrichten.get("test_wp/temperatur/aussen") in (None, ""):
+            time.sleep(0.2)
+        float(self.broker.nachrichten["test_wp/temperatur/aussen"])
+        self.assertNotIn(aussen_id, self.get("/api/meta")["mqtt_aus"])
+        # ungültige Anfragen
+        st, j = self.post("/api/mqtt_auswahl", {"ids": "x", "senden": False})
+        self.assertFalse(j["ok"])
+        st, j = self.post("/api/mqtt_auswahl", {"ids": [aussen_id], "senden": "nein"})
+        self.assertFalse(j["ok"])
+        st, j = self.post("/api/mqtt_auswahl", {"ids": [aussen_id], "senden": False}, origin="http://evil.example")
+        self.assertEqual(st, 403)
+
         # Verlauf
         v = self.get("/api/verlauf?h=1")
         self.assertGreaterEqual(len(v["punkte"]), 1)

@@ -1,4 +1,4 @@
-# Bosch-WP-Dashboard-MK1 Offline-Build-Kit v1.0.0 - Hilfsskript fuer Schritt 2.
+# Bosch-WP-Dashboard-MK1 Offline-Build-Kit v1.1.0 - Hilfsskript fuer Schritt 2.
 # Prueft die heruntergeladenen Wheels gegen offline_pakete/SHA256SUMS.txt.
 import hashlib
 import os

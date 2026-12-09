@@ -16,9 +16,9 @@ Gebaut und getestet für die **Compress 5800i AW** mit Außeneinheit **AW 12 OR-
 - **Webseite** im Design der übrigen Dashboards (dunkel, Amber/Teal), im ganzen Netz erreichbar auf Port **8084**:
   - **Übersicht:** Kennzahlen, ein Anlagenschema (Außeneinheit, Inneneinheit, Heizkreis, Warmwasser) mit Strömungsanzeige, Kältekreis (TR1–TR6, PH1/PL1, TL2, TC0/TC3 …) und ein Verlauf bis 48 h. Dazu kommen Heizkreise, Warmwasser, System mit Einschränkungen (EVU, PV, Flüsterbetrieb, variabler Stromtarif), Meldungen und die Module der Anlage.
   - **Energie:** Wärme, Strom und Arbeitszahl je Stunde, Tag und Monat. Dazu kommen die Jahresarbeitszahl (JAZ) der letzten 12 Monate und die Zählerstände.
-  - **Werte:** alle Werte mit MQTT-Topic und API-Quelle, durchsuchbar.
+  - **Werte:** alle Werte mit MQTT-Topic und API-Quelle, durchsuchbar. Hier legst du **für jeden einzelnen Wert fest, ob er per MQTT gesendet wird**.
   - **Einstellungen:** Gateway suchen (mDNS), Token anfordern, Tokens verwalten, Abfrage, MQTT und Webseite.
-- **MQTT:** jeder Wert als eigenes Topic, z. B. `bosch_wp/temperatur/aussen` oder `bosch_wp/erzeuger1/status`. Zustände gibt es zusätzlich als deutschen Text (`…_text`). Dazu kommen `status` (online/offline, Last Will), `gateway/verbunden` und wahlweise alles als JSON.
+- **MQTT:** jeder Wert als eigenes Topic, z. B. `bosch_wp/temperatur/aussen` oder `bosch_wp/erzeuger1/status`. Welche Werte gesendet werden, ist je Wert wählbar. Zustände gibt es zusätzlich als deutschen Text (`…_text`). Dazu kommen `status` (online/offline, Last Will), `gateway/verbunden` und wahlweise alles als JSON.
 - **Berechnet:** elektrische Gesamtleistung, geschätzte Heizleistung (Volumenstrom × Spreizung), momentane Arbeitszahl, Arbeitszahl heute, gestern, im Monat und im Vormonat sowie die JAZ.
 - **Als App auf dem iPad/iPhone:** In Safari „Zum Home-Bildschirm“ wählen. Die Seite öffnet dann mit eigenem Symbol und ohne Browserleiste.
 - **Nur lesen:** Die Schnittstelle von Bosch ist schreibgeschützt. Das Programm kann an der Wärmepumpe nichts verstellen.
@@ -27,6 +27,8 @@ Gebaut und getestet für die **Compress 5800i AW** mit Außeneinheit **AW 12 OR-
 | Energie | Handy | Einstellungen |
 |---|---|---|
 | ![Energie](docs/screenshot-energie.png) | ![Handy](docs/screenshot-handy.png) | ![Einstellungen](docs/screenshot-einstellungen.png) |
+
+![Werte und MQTT-Auswahl](docs/screenshot-werte.png)
 
 ---
 
@@ -90,6 +92,18 @@ Alle Topics liegen unter dem Basis-Topic, Standard `bosch_wp`, z. B. `bosch_wp/t
 - `…/signale/<ID>`: Signale, z. B. `signale/SRC.CUHP.HP1.DripPanTemp` (abschaltbar)
 - `…/json`: alle Werte in einem JSON-Objekt (wahlweise)
 - Option „Nur Änderungen senden“: Unveränderte Werte werden erst nach „Senden erzwingen nach (s)“ erneut gesendet.
+
+### Welche Werte gesendet werden
+
+Auf der Seite **Werte** hat jede Zeile ein Häkchen in der Spalte **MQTT**:
+
+- **Haken an:** Der Wert wird gesendet (Standard, auch für neu erkannte Werte).
+- **Haken aus:** Der Wert wird nicht mehr gesendet, auch nicht im JSON-Topic. Mit „Retain setzen“ löscht das Programm den letzten Wert zusätzlich beim Broker (leere retained-Nachricht), damit dort nichts Veraltetes stehen bleibt.
+- Das Häkchen in der Gruppenzeile schaltet eine ganze Gruppe, z. B. alle Signale.
+- **„Angezeigte senden“ / „Angezeigte nicht senden“** gelten für alle Zeilen, die der Filter gerade zeigt. Ein Beispiel: Filter `temperatur` eingeben und alle Temperaturen auf einmal ab- oder anwählen.
+- Die Auswahl „nur gesendete“ / „nur nicht gesendete“ zeigt, was gerade ausgewählt ist.
+
+Änderungen gelten sofort. Ein wieder angewählter Wert wird sofort gesendet. Die Auswahl steht in `config.json` unter `mqtt` → `ausgeschlossen`. Ist unter Einstellungen „Signale senden“ aus, sind die Signale gesperrt, unabhängig von ihren Häkchen.
 
 Weitere Bereiche, sofern vorhanden: `heizkreis2…4/…`, `warmwasser2/…`, `erzeuger2…6/…`, `zone1…16/…`, `funk1…32/…` (Raumregler/Thermostate), `solar/…`, `lueftung/…`, `pool/…`, `system/…`, `begrenzung/…`, `einschraenkung/…`, `tarif/…`, `gateway/…`, `anlage/…`. Die genaue Liste der eigenen Anlage steht auf der Seite **Werte**.
 
@@ -198,6 +212,7 @@ Fast alles lässt sich auf der Webseite einstellen. Die Datei liegt neben der ex
 | `mqtt` | `aktiv`, `host`, `port`, `benutzer`, `passwort`, `client_id` | Broker |
 | | `basis_topic`, `retain`, `nur_aenderungen`, `erzwingen_s` | Topic-Aufbau und Sendeverhalten |
 | | `texte`, `signale`, `json_topic` | `…_text`-Topics, Signale, JSON-Topic |
+| | `ausgeschlossen` | Werte, die **nicht** gesendet werden (Liste der IDs, wird über die Seite **Werte** gepflegt) |
 
 > `config.json` enthält das Zugangstoken zum Gateway. Die Datei also nicht weitergeben. Die Webseite zeigt das Token nie an, nur die letzten vier Zeichen.
 

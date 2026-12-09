@@ -53,6 +53,8 @@ Technische Notizen für die Weiterentwicklung. Nutzerdoku siehe `README.md`.
 - **Login/Pass werden nicht gespeichert**, nur das Token. Das Token geht nie an die Webseite (nur die letzten 4 Zeichen).
 - **CSRF-Schutz**: POST nur ohne `Origin` oder mit `Origin` = `Host`.
 - **MQTT**: Rohwert der API auf dem Topic, deutscher Text auf `…_text`; Sonderzustände senden keine Zahl.
+- **MQTT-Auswahl je Wert** (seit 1.1.0): `mqtt.ausgeschlossen` ist eine Ausschlussliste der Wert-IDs (`pfad` bzw. `pfad#teil`, `calc:…`). Neu erkannte Werte werden also automatisch gesendet. Geändert wird nur über `POST /api/mqtt_auswahl {"ids": [...], "senden": bool}` (nicht über `/api/config`). Beim Abwählen löscht `MqttPublisher.loeschen()` die retained-Nachrichten (leere Nutzlast), beim Anwählen leert `vergessen()` die Merkliste für „nur Änderungen“ und es wird sofort gesendet. `AUSWAHL_VERSION` in `/api/data` signalisiert der Seite, die Auswahl über `/api/meta` (`mqtt_aus`) neu zu laden.
+- **Lüfter-Animation**: per `requestAnimationFrame` als `rotate(Winkel)` um den Ursprung der Gruppe (= Nabe). Eine CSS-Animation mit `transform-box: fill-box` drehte um die Mitte des Flügel-Umrisses, die nicht auf der Nabe liegt, deshalb eierte der Lüfter.
 - **Heizleistung** = Volumenstrom (l/h) × 1,163 × (TC3 – TC0) – nur eine Schätzung, deutlich so beschriftet.
 - **Keine Schreibfunktionen** – die API ist ohnehin nur lesend.
 

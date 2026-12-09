@@ -85,9 +85,6 @@ main{padding:18px 20px 40px;max-width:1500px;margin:0 auto}
 .fl{stroke-width:2.5;fill:none;stroke-dasharray:6 9;animation:dash 1.1s linear infinite;opacity:0;stroke-linecap:round}
 .fl.on{opacity:1}.fl.rev{animation-direction:reverse}
 @keyframes dash{to{stroke-dashoffset:-30}}
-.fan{transform-box:fill-box;transform-origin:center}
-.fan.on{animation:spin 1.4s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
 .glow{opacity:.15;transition:opacity .4s}.glow.on{opacity:1}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:12.5px;align-items:baseline}
 .kv dt{color:var(--dim);min-width:0}
@@ -135,6 +132,16 @@ canvas{display:block;width:100%;height:100%}
 .log{font-family:var(--mono);font-size:11.5px;color:var(--dim);max-height:260px;overflow:auto;white-space:pre-wrap;line-height:1.55}
 .search{background:var(--bg2);border:1px solid var(--line2);padding:6px 10px;font-family:var(--mono);font-size:12px;width:220px;outline:none}
 .topic{color:var(--teal);font-size:11.5px}
+.werkzeug{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.werkzeug select.search{width:auto;cursor:pointer}
+.tbl th.mq,.tbl td.mq{width:34px;text-align:center;padding-left:4px;padding-right:4px}
+.tbl td.mq input{accent-color:var(--amber);width:16px;height:16px;cursor:pointer;vertical-align:middle;margin:0}
+.tbl td.mq input:disabled{cursor:not-allowed;opacity:.4}
+.tbl tr.aus td.topic{color:var(--mute);text-decoration:line-through}
+.tbl tr.aus td.t{opacity:.6}
+.tbl tr.grp td.mq{border-bottom:1px solid var(--line2)}
+#allTbl td.t,#allTbl th.l,#allTbl tr.grp td{text-align:left}
+.tbl tr.grp .cnt{color:var(--mute);letter-spacing:.04em;margin-left:6px;font-family:var(--mono);text-transform:none}
 .pfad{color:var(--mute);font-size:11px}
 .empty{color:var(--mute);font-family:var(--mono);font-size:12px;padding:6px 0}
 .banner{border:1px solid rgba(242,109,109,.4);background:rgba(242,109,109,.07);color:var(--red);padding:10px 14px;
@@ -230,7 +237,7 @@ canvas{display:block;width:100%;height:100%}
           <text class="bs" x="30" y="74" id="tAusName"></text>
           <g transform="translate(98,128)">
             <circle r="38" fill="none" stroke="#33414d" stroke-width="1.5"/>
-            <g id="fan" class="fan">
+            <g id="fan">
               <path d="M0 -6 C10 -20 6 -34 -2 -35 C-10 -26 -6 -14 0 -6Z" fill="#2dd4bf"/>
               <path d="M0 -6 C10 -20 6 -34 -2 -35 C-10 -26 -6 -14 0 -6Z" fill="#2dd4bf" transform="rotate(120)"/>
               <path d="M0 -6 C10 -20 6 -34 -2 -35 C-10 -26 -6 -14 0 -6Z" fill="#2dd4bf" transform="rotate(240)"/>
@@ -320,7 +327,17 @@ canvas{display:block;width:100%;height:100%}
 <!-- ================= Werte ================= -->
 <section class="view" id="v-val">
   <div class="panel">
-    <div class="ph"><b>Alle Werte &amp; MQTT-Topics</b><span class="r" id="valAnz"></span><span class="r" style="margin-left:10px"><input class="search" id="flt" placeholder="Filter …"></span></div>
+    <div class="ph"><b>Alle Werte &amp; MQTT-Topics</b><span class="r" id="valAnz"></span></div>
+    <div class="pb" style="padding-bottom:0">
+      <div class="werkzeug">
+        <input class="search" id="flt" placeholder="Filter …">
+        <select class="search" id="fltMq"><option value="">alle Werte</option><option value="an">nur gesendete</option><option value="aus">nur nicht gesendete</option></select>
+        <button class="btn" id="btnAlleAn">Angezeigte senden</button>
+        <button class="btn" id="btnAlleAus">Angezeigte nicht senden</button>
+        <span class="msg" id="msgAusw"></span>
+      </div>
+      <div class="note" id="auswNote">Haken = Wert wird per MQTT gesendet. Änderungen gelten sofort. Abgewählte Werte werden beim Broker gelöscht (bei Retain), damit dort kein alter Wert stehen bleibt.</div>
+    </div>
     <div class="pb" style="overflow-x:auto"><table class="tbl" id="allTbl"></table></div>
   </div>
 </section>
@@ -390,6 +407,7 @@ canvas{display:block;width:100%;height:100%}
         <div class="f"><label class="chk"><input type="checkbox" id="c_mq_signale"> Signale senden (signale/…)</label></div>
         <div class="f"><label class="chk"><input type="checkbox" id="c_mq_json_topic"> Zusätzlich alles als JSON (…/json)</label></div>
       </div>
+      <div class="note" id="mqAuswNote"></div>
       <div class="acts"><button class="btn" id="btnTestMq">Broker testen</button><span class="msg" id="msgMq"></span></div>
     </div></div>
 
@@ -417,6 +435,17 @@ function pw(w,html=true){ if(w==null) return '–'; const a=Math.abs(w);
 function pws(w){ if(w==null) return '–'; return Math.abs(w)>=1000? nf(w/1000,2)+' kW' : nf(w)+' W'}
 function tc(v,d=1,html=true){ return v==null?'–':nf(v,d)+(html?'<small>°C</small>':' °C'); }
 let META=[], MV=0, MI={}, D=null, hours=24, HIST=null, EN=null, enMode='tag';
+let MQAUS=new Set(), SIG_AN=true, AV=-1, WKEY='', WZELLEN={};
+// Lüfter-Animation: dreht exakt um die Nabe, läuft sanft an und aus
+let fanZiel=0, fanTempo=0, fanWinkel=0, fanZeit=0;
+function fanSchritt(t){
+  const dt=fanZeit?Math.min(.1,(t-fanZeit)/1000):0; fanZeit=t;
+  fanTempo+=(fanZiel-fanTempo)*Math.min(1,dt*1.2);
+  if(fanZiel===0&&fanTempo<2) fanTempo=0;
+  if(fanTempo>0){ fanWinkel=(fanWinkel+fanTempo*dt)%360; const f=document.getElementById('fan'); if(f) f.setAttribute('transform','rotate('+fanWinkel.toFixed(2)+')'); }
+  requestAnimationFrame(fanSchritt);
+}
+requestAnimationFrame(fanSchritt);
 
 // ---------- Tabs ----------
 function tabZeigen(v){ const t=document.querySelector('.tab[data-v="'+v+'"]'); if(t) t.click(); }
@@ -445,12 +474,13 @@ function wtext(id){ const w=W(id), m=MI[id]; if(!w) return '–';
 async function poll(){
   try{
     const r=await fetch('api/data',{cache:'no-store'}); D=await r.json();
-    if(D.meta_version!==MV) await loadMeta();
+    if(D.meta_version!==MV||D.auswahl_version!==AV) await loadMeta();
     render();
   }catch(e){ $('dGw').className='dot err'; showBanner('Keine Verbindung zum Dashboard-Programm.'); }
   setTimeout(poll,3000);
 }
-async function loadMeta(){ try{ const r=await fetch('api/meta',{cache:'no-store'}); const j=await r.json(); META=j.werte; MV=j.meta_version; MI={}; for(const m of META) MI[m.id]=m; }catch(e){} }
+async function loadMeta(){ try{ const r=await fetch('api/meta',{cache:'no-store'}); const j=await r.json(); META=j.werte; MV=j.meta_version; MI={}; for(const m of META) MI[m.id]=m;
+  MQAUS=new Set(j.mqtt_aus||[]); SIG_AN=j.mqtt_signale!==false; AV=j.auswahl_version; }catch(e){} }
 function showBanner(t,info){const b=$('banner'); b.innerHTML=t; b.className='banner'+(info?' info':''); b.style.display=t?'block':'none';}
 function kv(el,rows){ el.innerHTML=rows.map(r=>r[0]==='§'?`<dt class="sec">${esc(r[1])}</dt>`:`<dt>${esc(r[0])}</dt><dd title="${esc(String(r[1]).replace(/<[^>]+>/g,''))}">${r[1]}</dd>`).join(''); }
 function badge(t,cls){ return `<span class="badge ${cls||''}">${esc(t)}</span>`; }
@@ -505,7 +535,8 @@ function renderSchema(inn,aus){
   txt('tBetrieb',bt.toUpperCase()); $('tBetrieb').setAttribute('fill',abt?'#60a5fa':(sv==='alarm'?'#f26d6d':'#f5a524'));
   txt('tAussenT',kv_('aussen')!=null?'AUSSEN '+nf(kv_('aussen'),1)+' °C':'');
   txt('tAusName',aus?aus.name:''); txt('tInnName',inn?inn.name:'');
-  $('fan').classList.toggle('on',(fan!=null?fan>0:laeuft)&&!abt);
+  // Drehzahl der Animation folgt dem Ventilator (0–100 %), sonst fester Wert, wenn die WP läuft
+  fanZiel=abt?0:(fan!=null?(fan>0?140+fan*3.4:0):(laeuft?300:0));
   txt('tLuft',kv_('tl2')!=null?nf(kv_('tl2'),1)+' °C':(kv_('aussen')!=null?nf(kv_('aussen'),1)+' °C':'–'));
   txt('tVd',dz!=null?nf(dz)+' %':(vd!=null?pws(vd):'–'));
   txt('tVent',fan!=null?nf(fan)+' %':'–');
@@ -607,22 +638,61 @@ function panel(titel,rows,rechts,roh){
 }
 
 // ---------- Werte-Tabelle ----------
-function renderAll(){
-  if(!D||!META.length) return;
-  const f=$('flt').value.toLowerCase(), base=D.basis_topic?D.basis_topic+'/':'';
-  let h='<tr><th style="text-align:left">Bezeichnung</th><th>Wert</th><th style="text-align:left">MQTT-Topic</th><th style="text-align:left">Quelle (API)</th></tr>';
-  let last='', n=0;
-  for(const m of META){
-    const txt=wtext(m.id);
-    const line=(m.gruppe+' '+m.label+' '+m.topic+' '+txt+' '+m.pfad).toLowerCase();
-    if(f&&!line.includes(f)) continue;
-    if(m.gruppe!==last){ h+=`<tr class="grp"><td colspan="4">${esc(GRP[m.gruppe]||m.gruppe)}</td></tr>`; last=m.gruppe; }
-    h+=`<tr><td class="t" style="color:var(--txt)">${esc(m.label)}</td><td>${esc(txt)}</td><td style="text-align:left" class="topic">${esc(base+m.topic)}</td><td style="text-align:left" class="pfad">${esc(m.pfad||'berechnet')}</td></tr>`; n++;
-  }
-  $('allTbl').innerHTML=h; $('valAnz').textContent=n+' Werte';
+function gesperrt(m){ return m.familie==='signal'&&!SIG_AN; }
+function sendet(m){ return !MQAUS.has(m.id)&&!gesperrt(m); }
+function gefiltert(){
+  const f=$('flt').value.toLowerCase(), mq=$('fltMq').value;
+  return META.filter(m=>{
+    if(mq==='an'&&!sendet(m)) return false;
+    if(mq==='aus'&&sendet(m)) return false;
+    if(!f) return true;
+    return (m.gruppe+' '+(GRP[m.gruppe]||'')+' '+m.label+' '+m.topic+' '+wtext(m.id)+' '+m.pfad).toLowerCase().includes(f);
+  });
 }
+function renderAll(neu){
+  if(!D||!META.length) return;
+  const key=[MV,AV,$('flt').value,$('fltMq').value,D.basis_topic].join('|');
+  if(!neu&&key===WKEY){ for(const id in WZELLEN) WZELLEN[id].textContent=wtext(id); return; }   // nur Werte auffrischen
+  WKEY=key;
+  const base=D.basis_topic?D.basis_topic+'/':'', L=gefiltert();
+  const grp={}; for(const m of L){ const g=grp[m.gruppe]||(grp[m.gruppe]={n:0,an:0,frei:0}); g.n++; if(!gesperrt(m)){g.frei++; if(sendet(m)) g.an++;} }
+  let h='<tr><th class="mq" title="per MQTT senden">MQTT</th><th class="l">Bezeichnung</th><th>Wert</th><th style="text-align:left">MQTT-Topic</th><th style="text-align:left">Quelle (API)</th></tr>';
+  let last='';
+  for(const m of L){
+    if(m.gruppe!==last){ const g=grp[m.gruppe]; last=m.gruppe;
+      h+=`<tr class="grp"><td class="mq"><input type="checkbox" class="grpchk" data-g="${esc(m.gruppe)}" ${g.frei?'':'disabled'} ${g.frei&&g.an===g.frei?'checked':''} data-halb="${g.an>0&&g.an<g.frei?1:0}" title="ganze Gruppe"></td><td colspan="4">${esc(GRP[m.gruppe]||m.gruppe)}<span class="cnt">${g.an} von ${g.n} gesendet</span></td></tr>`; }
+    const sp=gesperrt(m), an=sendet(m);
+    h+=`<tr class="${an?'':'aus'}"><td class="mq"><input type="checkbox" data-id="${esc(m.id)}" ${an?'checked':''} ${sp?'disabled title="Signale sind unter Einstellungen → MQTT abgeschaltet"':''}></td>`+
+       `<td class="t" style="color:var(--txt)">${esc(m.label)}</td><td class="wv" data-w="${esc(m.id)}">${esc(wtext(m.id))}</td>`+
+       `<td style="text-align:left" class="topic">${esc(base+m.topic)}</td><td style="text-align:left" class="pfad">${esc(m.pfad||'berechnet')}</td></tr>`;
+  }
+  const tb=$('allTbl'); tb.innerHTML=h;
+  tb.querySelectorAll('input[data-halb="1"]').forEach(c=>c.indeterminate=true);
+  WZELLEN={}; tb.querySelectorAll('td.wv').forEach(td=>WZELLEN[td.dataset.w]=td);
+  const alle=META.length, an=META.filter(sendet).length;
+  $('valAnz').textContent=(L.length!==alle?L.length+' von '+alle+' Werten':alle+' Werte')+' · '+an+' per MQTT';
+}
+async function auswahlSetzen(ids,senden){
+  if(!ids.length){ msg('msgAusw','keine passenden Werte','err'); return; }
+  msg('msgAusw','speichere …');
+  try{ const j=await post('api/mqtt_auswahl',{ids:ids,senden:senden});
+    if(!j.ok){ msg('msgAusw',j.fehler||'Fehler','err'); renderAll(true); return; }
+    ids.forEach(i=>senden?MQAUS.delete(i):MQAUS.add(i)); AV=j.auswahl_version;
+    msg('msgAusw',ids.length===1?(senden?'1 Wert wird gesendet':'1 Wert wird nicht mehr gesendet'):ids.length+(senden?' Werte werden gesendet':' Werte werden nicht mehr gesendet'),'ok');
+  }catch(e){ msg('msgAusw','Fehler: '+e,'err'); }
+  renderAll(true);
+}
+$('allTbl').addEventListener('change',ev=>{
+  const c=ev.target; if(c.type!=='checkbox') return;
+  const ids=c.classList.contains('grpchk')?gefiltert().filter(m=>m.gruppe===c.dataset.g&&!gesperrt(m)).map(m=>m.id):[c.dataset.id];
+  auswahlSetzen(ids,c.checked);
+});
+$('btnAlleAn').onclick=()=>auswahlSetzen(gefiltert().filter(m=>!gesperrt(m)&&MQAUS.has(m.id)).map(m=>m.id),true);
+$('btnAlleAus').onclick=()=>{ const ids=gefiltert().filter(m=>!gesperrt(m)&&!MQAUS.has(m.id)).map(m=>m.id);
+  if(ids.length>1&&!confirm(ids.length+' angezeigte Werte nicht mehr per MQTT senden?')) return; auswahlSetzen(ids,false); };
+$('fltMq').onchange=()=>renderAll(true);
 const GRP={wp:'Wärmepumpe',kaelte:'Kältekreis',ww:'Warmwasser',hk:'Heizkreise',energie:'Energie',system:'System',tarif:'Stromtarif',anlage:'Anlage',raum:'Räume',solar:'Solar',lueftung:'Lüftung',pool:'Pool',signale:'Signale',meldungen:'Meldungen',berechnet:'Berechnet'};
-$('flt').oninput=renderAll;
+$('flt').oninput=()=>renderAll(true);
 
 // ---------- Verlauf ----------
 const SER=[
@@ -772,6 +842,7 @@ async function loadCfg(){
 }
 function tokStatus(){ const m=CFG&&CFG.gateway.token_maske; $('tokStatus').innerHTML=m?badge('Token '+m,'ok'):badge('kein Token','warn'); }
 function renderSetInfo(){ if(!D) return; const st=D.status;
+  if(META.length){ const an=META.filter(sendet).length; $('mqAuswNote').innerHTML='Welche Werte gesendet werden, legst du auf der Seite <a onclick="tabZeigen(\'val\')">WERTE</a> fest – zurzeit '+an+' von '+META.length+'.'; }
   $('abfInfo').textContent=(st.ressourcen?st.ressourcen+' Ressourcen':'')+(st.letzte_erkennung?' · erkannt '+new Date(st.letzte_erkennung*1000).toLocaleString('de-DE'):'')+(st.tls_kompatibel?' · TLS-Kompatibilitätsmodus':''); }
 function collect(){
   const out={}; for(const p in FIELDS){out[SEC[p]]={}; for(const k of FIELDS[p]){const el=$('c_'+p+'_'+k);

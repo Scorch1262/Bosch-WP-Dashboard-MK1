@@ -218,6 +218,30 @@ class MqttPublisher(threading.Thread):
         return False
 
     # ------------------------------------------------------------------
+    def vergessen(self, suffixe):
+        """Merkliste für 'nur Änderungen' leeren, damit die Topics sofort wieder gesendet werden."""
+        base = self.cfg_getter()["mqtt"]["basis_topic"]
+        with self._lock:
+            for s in suffixe:
+                self._last_sent.pop(topic_verbinden(base, s), None)
+
+    def loeschen(self, suffixe):
+        """Löscht retained-Nachrichten beim Broker (leere Nutzlast, retain)."""
+        self.vergessen(suffixe)
+        if not self.state["verbunden"] or not self.conn:
+            return 0
+        base = self.cfg_getter()["mqtt"]["basis_topic"]
+        n = 0
+        for s in suffixe:
+            try:
+                self.conn.publish(topic_verbinden(base, s), b"", retain=True)
+                n += 1
+            except (OSError, MqttError) as e:
+                self.log(f"MQTT löschen fehlgeschlagen: {e}")
+                self._reload.set()
+                break
+        return n
+
     def publish_values(self, items):
         """items: Liste (topic_suffix, wert). Sendet je Wert ein eigenes Topic."""
         c = self.cfg_getter()["mqtt"]

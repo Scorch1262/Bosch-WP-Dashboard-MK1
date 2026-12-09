@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0 – 2026-12-09
+
+- **MQTT-Auswahl je Wert:** Auf der Seite „Werte“ lässt sich für jeden einzelnen Wert festlegen, ob er per MQTT gesendet wird. Möglich ist das auch je Gruppe oder für alle gefilterten Werte. Abgewählte Werte werden beim Broker gelöscht (bei Retain) und fehlen auch im JSON-Topic. Wieder angewählte Werte werden sofort gesendet.
+- Filter „nur gesendete / nur nicht gesendete“, Zähler „x per MQTT“, Hinweis in den MQTT-Einstellungen
+- Werte-Tabelle wird nur noch neu aufgebaut, wenn sich etwas ändert. Sonst werden nur die Werte aufgefrischt, damit Klicks und Scrollen nicht verloren gehen.
+- **Lüfter-Animation läuft rund:** Der Lüfter dreht jetzt exakt um die Nabe statt um die Mitte des Flügel-Umrisses. Seine Geschwindigkeit folgt der Ventilatordrehzahl, beim An- und Auslaufen wird er sanft schneller bzw. langsamer.
+- Verständlichere Fehlermeldungen beim Speichern der Einstellungen (Feldname und erlaubter Bereich)
+- Offline-Build-Kit v1.1.0: Schnelltest prüft zusätzlich die Konfiguration
+
 ## 1.0.0 – 2026-12-09
 
 Erstversion.

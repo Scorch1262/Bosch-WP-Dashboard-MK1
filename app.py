@@ -30,7 +30,7 @@ from wp.mqtt import MqttPublisher, test_broker
 from wp.webui import PAGE
 
 APP_NAME = "Bosch-WP-Dashboard-MK1"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 
 def base_dir():
@@ -51,8 +51,9 @@ DEFAULT_CONFIG = {
     "mqtt": {"aktiv": False, "host": "", "port": 1883, "benutzer": "", "passwort": "",
              "client_id": "bosch-wp-dashboard", "basis_topic": "bosch_wp", "retain": True,
              "nur_aenderungen": False, "erzwingen_s": 60, "json_topic": False, "signale": True,
-             "texte": True},
+             "texte": True, "ausgeschlossen": []},
 }
+MAX_AUSWAHL = 5000
 
 # Prüfregeln für Einstellungen: (Typ, min, max)
 RULES = {
@@ -149,6 +150,11 @@ def set_config(new):
     save_config()
 
 
+def _id_liste_ok(x):
+    return (isinstance(x, list) and len(x) <= MAX_AUSWAHL and
+            all(isinstance(i, str) and 0 < len(i) <= 300 for i in x))
+
+
 def validate(cfg):
     """Prüft alle Felder; liefert (ok, fehlertext, bereinigte Konfiguration)."""
     out = copy.deepcopy(cfg)
@@ -191,6 +197,11 @@ def validate(cfg):
         errors.append("MQTT → Basis-Topic darf kein # oder + enthalten")
         t = DEFAULT_CONFIG["mqtt"]["basis_topic"]
     out["mqtt"]["basis_topic"] = t
+    aus = out["mqtt"].get("ausgeschlossen")
+    if not _id_liste_ok(aus):
+        errors.append("MQTT → Auswahl der gesendeten Werte ungültig")
+        aus = []
+    out["mqtt"]["ausgeschlossen"] = sorted(set(aus))
     if out["gateway"]["langsam_s"] < out["gateway"]["intervall_s"]:
         out["gateway"]["langsam_s"] = out["gateway"]["intervall_s"]
     return (not errors), "; ".join(errors), out
@@ -211,9 +222,12 @@ def mqtt_senden():
     if not c["aktiv"]:
         return
     metas, werte = abfrage.mqtt_daten()
+    aus = set(c["ausgeschlossen"])
     items = []
     gesamt = {}
     for wid, m in metas:
+        if wid in aus:
+            continue
         if m.get("familie") == "signal" and not c["signale"]:
             continue
         w = werte.get(wid)
@@ -230,6 +244,43 @@ def mqtt_senden():
         gesamt["zeit"] = int(time.time())
         items.append(("json", json.dumps(gesamt, ensure_ascii=False, separators=(",", ":"))))
     mqtt.publish_values(items)
+
+
+AUSWAHL_VERSION = 1   # wird bei jeder Änderung der MQTT-Auswahl/Einstellungen erhöht
+
+
+def mqtt_auswahl_setzen(ids, senden):
+    """Legt fest, ob die Werte (ids) per MQTT gesendet werden. Abgewählte Werte werden
+    beim Broker gelöscht (leere retained-Nachricht), damit dort kein alter Wert stehen bleibt."""
+    global AUSWAHL_VERSION
+    new = copy.deepcopy(get_config())
+    aus = set(new["mqtt"]["ausgeschlossen"])
+    if senden:
+        aus -= set(ids)
+    else:
+        aus |= set(ids)
+    new["mqtt"]["ausgeschlossen"] = sorted(aus)
+    ok, err, cleaned = validate(new)
+    if not ok:
+        return False, err
+    set_config(cleaned)
+    AUSWAHL_VERSION += 1
+    metas, werte = abfrage.mqtt_daten()
+    topics = []
+    gesucht = set(ids)
+    for wid, m in metas:
+        if wid in gesucht:
+            topics.append(m["topic"])
+            w = werte.get(wid) or {}
+            if w.get("t") is not None and isinstance(w.get("v"), str):
+                topics.append(m["topic"] + "_text")
+    c = cleaned["mqtt"]
+    if senden:
+        mqtt.vergessen(topics)
+        threading.Thread(target=mqtt_senden, daemon=True).start()   # sofort senden
+    elif c["aktiv"] and c["retain"]:
+        mqtt.loeschen(topics)
+    return True, ""
 
 
 def token_maske(tok):
@@ -302,13 +353,17 @@ class Handler(BaseHTTPRequestHandler):
                 "version": APP_VERSION, "titel": cfg["web"]["titel"] or "Wärmepumpe",
                 "mqtt": dict(mqtt.state, aktiv=cfg["mqtt"]["aktiv"]),
                 "basis_topic": cfg["mqtt"]["basis_topic"],
+                "auswahl_version": AUSWAHL_VERSION,
                 "gateway": {"host": cfg["gateway"]["host"], "token": bool(cfg["gateway"]["token"])},
                 "energie": {"summen": e.get("summen"), "quelle": e.get("quelle")},
                 "zeit": time.time()})
             return self._send(200, snap)
         if p == "/api/meta":
             liste, mv = abfrage.meta_liste()
-            return self._send(200, {"werte": liste, "meta_version": mv, "gruppen": katalog.GRUPPEN})
+            c = get_config()["mqtt"]
+            return self._send(200, {"werte": liste, "meta_version": mv, "gruppen": katalog.GRUPPEN,
+                                    "mqtt_aus": c["ausgeschlossen"], "mqtt_signale": c["signale"],
+                                    "auswahl_version": AUSWAHL_VERSION})
         if p == "/api/verlauf":
             try:
                 h = float(parse_qs(u.query).get("h", ["24"])[0])
@@ -370,6 +425,20 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/suchen":
             res = gateways_suchen(3.0)
             return self._send(200, {"ok": True, "gefunden": res})
+        if p == "/api/mqtt_auswahl":
+            ids, senden = data.get("ids"), data.get("senden")
+            if not _id_liste_ok(ids) or not ids or not isinstance(senden, bool):
+                return self._send(200, {"ok": False, "fehler": "Ungültige Auswahl"})
+            ok, err = mqtt_auswahl_setzen(list(dict.fromkeys(ids)), senden)
+            if not ok:
+                return self._send(200, {"ok": False, "fehler": err})
+            n = len(ids)
+            if n == 1:
+                log(f"MQTT-Auswahl: 1 Wert wird {'gesendet' if senden else 'nicht mehr gesendet'}")
+            else:
+                log(f"MQTT-Auswahl: {n} Werte werden {'gesendet' if senden else 'nicht mehr gesendet'}")
+            return self._send(200, {"ok": True, "auswahl_version": AUSWAHL_VERSION,
+                                    "ausgeschlossen": len(get_config()["mqtt"]["ausgeschlossen"])})
         if p == "/api/erkennen":
             abfrage.neu_erkennen()
             log("Neue Erkennung angefordert")
@@ -476,6 +545,7 @@ class Handler(BaseHTTPRequestHandler):
             cl.close()
 
     def _save_config(self, data):
+        global AUSWAHL_VERSION
         new = copy.deepcopy(get_config())
         for sec in ("web", "gateway", "mqtt"):
             if isinstance(data.get(sec), dict):
@@ -492,6 +562,7 @@ class Handler(BaseHTTPRequestHandler):
             cleaned["gateway"]["token_id"] = ""
             log("Gateway-Adresse geändert – bitte für das neue Gateway ein Token anfordern")
         set_config(cleaned)
+        AUSWAHL_VERSION += 1
         log("Einstellungen gespeichert")
         if cleaned["gateway"] != old["gateway"]:
             if cleaned["gateway"]["signale"] != old["gateway"]["signale"]:

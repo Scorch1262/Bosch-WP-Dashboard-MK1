@@ -1,6 +1,6 @@
 @echo off
 REM ============================================================
-REM  Bosch-WP-Dashboard-MK1 Offline-Build-Kit v1.0.0
+REM  Bosch-WP-Dashboard-MK1 Offline-Build-Kit v1.1.0
 REM  Schritt 3 von 3 - auf dem Windows-10-PC ausfuehren.
 REM
 REM  Baut aus dem Quellcode die exe - genauso wie der
@@ -20,7 +20,7 @@ set "KITDIR=%~dp0"
 set "APPNAME=Bosch-WP-Dashboard-MK1"
 
 echo.
-echo === %APPNAME% Offline-Build-Kit v1.0.0 ===
+echo === %APPNAME% Offline-Build-Kit v1.1.0 ===
 echo === Schritt 3: exe bauen ===
 echo.
 
@@ -99,7 +99,7 @@ if exist "!APPDIR!tests\test_werte.py" (
     echo.
     echo Pruefe den Quellcode ^(Einheitentests^) ...
     pushd "!APPDIR!"
-    "!KITDIR!venv\Scripts\python.exe" -m unittest discover -s tests -p "test_werte.py"
+    "!KITDIR!venv\Scripts\python.exe" -m unittest discover -s tests -p "test_[wk]*.py"
     set "TESTERR=!errorlevel!"
     popd
     if not "!TESTERR!"=="0" (
