@@ -1,0 +1,24 @@
+# systemd-Dienst für Bosch-WP-Dashboard-MK1 (Raspberry Pi, Debian, Ubuntu)
+#
+#   sudo cp tools/linux/bosch-wp-dashboard.service /etc/systemd/system/
+#   (Pfad unter WorkingDirectory/ExecStart und User anpassen)
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now bosch-wp-dashboard
+#   journalctl -u bosch-wp-dashboard -f
+
+[Unit]
+Description=Bosch-WP-Dashboard-MK1 (Waermepumpe: Webseite und MQTT)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/Bosch-WP-Dashboard-MK1
+ExecStart=/usr/bin/python3 /opt/Bosch-WP-Dashboard-MK1/app.py
+Restart=always
+RestartSec=10
+Environment=PYTHONIOENCODING=utf-8
+
+[Install]
+WantedBy=multi-user.target

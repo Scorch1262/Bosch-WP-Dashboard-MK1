@@ -1,0 +1,35 @@
+{
+  "web": {
+    "port": 8084,
+    "titel": "Wärmepumpe"
+  },
+  "gateway": {
+    "host": "192.168.200.40",
+    "token": "",
+    "token_id": "",
+    "client_name": "Bosch-WP-Dashboard",
+    "intervall_s": 30,
+    "langsam_s": 120,
+    "signale": true,
+    "aufzeichnungen": true,
+    "timeout_s": 10,
+    "auth_port": 9442,
+    "daten_port": 9443,
+    "tls": true
+  },
+  "mqtt": {
+    "aktiv": true,
+    "host": "192.168.200.10",
+    "port": 1883,
+    "benutzer": "",
+    "passwort": "",
+    "client_id": "bosch-wp-dashboard",
+    "basis_topic": "bosch_wp",
+    "retain": true,
+    "nur_aenderungen": false,
+    "erzwingen_s": 60,
+    "json_topic": false,
+    "signale": true,
+    "texte": true
+  }
+}
